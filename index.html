@@ -155,7 +155,7 @@
           断食中 · 16:8
         </span>
         <button id="editFastWindowBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/15 active:bg-white/25 font-medium">
-          ✏️ 自定义窗口
+          ✏️ 自定义
         </button>
       </div>
       <div class="flex items-end justify-between gap-2">
@@ -497,10 +497,10 @@
       {
         key: 'dinner',
         label: '🌙 晚餐',
-        headerBg: 'rgba(232, 203, 168, 0.48)',
-        cardBg: 'rgba(232, 203, 168, 0.16)',
-        borderColor: 'rgba(210, 176, 136, 0.45)',
-        titleColor: '#6E5236'
+        headerBg: 'rgba(186, 206, 222, 0.48)',
+        cardBg: 'rgba(186, 206, 222, 0.16)',
+        borderColor: 'rgba(154, 179, 199, 0.45)',
+        titleColor: '#41596E'
       },
       {
         key: 'snack',
@@ -986,7 +986,7 @@
         return null;
       }
       const prompt = `你是专业营养师。用户可能一次输入多种食物和饮品，请务必把提到的每一项全部拆解到 items 数组中，不要遗漏。
-估算每项克重/容量、热量、蛋白质、碳水、脂肪及总有效补水量(hydration_ml，无糖美式/茶/水按85%-100%，拿铁按85%，固体为0)。
+估算每项克重/容量、热量、蛋白质、碳水、脂肪及该项有效补水量(hydration_ml，无糖美式/茶/水按85%-100%，拿铁按85%，固体为0)，并给出总 hydration_ml。
 判断最可能的餐次 suggested_meal（仅限 breakfast / lunch / dinner / snack），并给出 0~1 个关键微调维度。
 仅输出纯 JSON：
 {
@@ -994,7 +994,7 @@
   "suggested_meal": "lunch",
   "breaks_fast": true,
   "hydration_ml": 0,
-  "items": [{"name": "食物名", "weight_g": 100, "calories": 150, "protein_g": 10, "carbs_g": 5, "fat_g": 8}],
+  "items": [{"name": "食物名", "weight_g": 100, "calories": 150, "protein_g": 10, "carbs_g": 5, "fat_g": 8, "hydration_ml": 0}],
   "modifiers": [
     {
       "label": "微调项",
@@ -1335,17 +1335,69 @@
         state.fasting.isFasting = false;
         state.fasting.startTime = Date.now();
       }
-      const totals = computePreviewTotals();
-      getLogsForDate(selectedDate).push({
-        title: currentDraft.title || '已记录餐食',
-        mealType: currentDraftMeal || 'snack',
-        calories: totals.calories,
-        protein_g: totals.protein_g,
-        carbs_g: totals.carbs_g,
-        fat_g: totals.fat_g,
-        hydration_ml: Number(currentDraft.hydration_ml || 0),
-        ts: Date.now()
-      });
+
+      const items = Array.isArray(currentDraft.items) ? currentDraft.items : [];
+      const dayLogs = getLogsForDate(selectedDate);
+      const mealType = currentDraftMeal || 'snack';
+      const nowTs = Date.now();
+
+      if (items.length > 1) {
+        let deltaCal = 0, deltaP = 0, deltaC = 0, deltaF = 0;
+        (currentDraft.modifiers || []).forEach((mod, idx) => {
+          const optIdx = selectedModifiers[idx] ?? 0;
+          const opt = mod.options?.[optIdx];
+          if (opt) {
+            deltaCal += Number(opt.calorie_delta || 0);
+            deltaP += Number(opt.protein_delta || 0);
+            deltaC += Number(opt.carbs_delta || 0);
+            deltaF += Number(opt.fat_delta || 0);
+          }
+        });
+
+        const baseCal = items.reduce((s, it) => s + Number(it.calories || 0), 0);
+        const hasItemHydration = items.some(it => Number(it.hydration_ml || 0) > 0);
+        const totalHydration = Number(currentDraft.hydration_ml || 0);
+        let drinkIdx = items.findIndex(it => /水|茶|咖啡|美式|拿铁|奶|豆浆|汤|汁|饮/.test(it.name || ''));
+        if (drinkIdx === -1) drinkIdx = 0;
+
+        items.forEach((it, idx) => {
+          const share = baseCal > 0 ? (Number(it.calories || 0) / baseCal) : (1 / items.length);
+          const cal = Math.max(0, Math.round(Number(it.calories || 0) + deltaCal * share));
+          const p = Math.max(0, Math.round((Number(it.protein_g || 0) + deltaP * share) * 10) / 10);
+          const c = Math.max(0, Math.round((Number(it.carbs_g || 0) + deltaC * share) * 10) / 10);
+          const f = Math.max(0, Math.round((Number(it.fat_g || 0) + deltaF * share) * 10) / 10);
+          const hyd = hasItemHydration
+            ? Number(it.hydration_ml || 0)
+            : (idx === drinkIdx ? totalHydration : 0);
+
+          dayLogs.push({
+            title: it.weight_g ? `${it.name || '食物'} (${it.weight_g}g)` : (it.name || '食物'),
+            mealType,
+            calories: cal,
+            protein_g: p,
+            carbs_g: c,
+            fat_g: f,
+            hydration_ml: hyd,
+            ts: nowTs + idx
+          });
+        });
+      } else {
+        const totals = computePreviewTotals();
+        const singleName = items[0]?.name
+          ? (items[0].weight_g ? `${items[0].name} (${items[0].weight_g}g)` : items[0].name)
+          : (currentDraft.title || '已记录餐食');
+        dayLogs.push({
+          title: singleName,
+          mealType,
+          calories: totals.calories,
+          protein_g: totals.protein_g,
+          carbs_g: totals.carbs_g,
+          fat_g: totals.fat_g,
+          hydration_ml: Number(items[0]?.hydration_ml || currentDraft.hydration_ml || 0),
+          ts: nowTs
+        });
+      }
+
       currentDraft = null;
       selectedModifiers = {};
       document.getElementById('refineText').value = '';
