@@ -41,12 +41,17 @@
 <body class="bg-slate-50 text-slate-800 antialiased main-scroll-pad">
   <!-- iOS 顶部毛玻璃导航栏 -->
   <header class="sticky top-0 z-30 bg-slate-50/85 backdrop-blur-xl border-b border-slate-200/60 safe-top px-4 pb-2.5">
-    <div class="max-w-md mx-auto flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight text-slate-900">SnapFast</h1>
-        <p class="text-[11px] text-slate-500">分餐记录 · 动态体重 · 断食 · 经期</p>
+    <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">SnapFast</h1>
+          <button id="cloudStatusPill" type="button" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium active:scale-95 transition truncate">
+            ☁️ 本地模式
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500 truncate">分餐记录 · 动态体重 · 断食 · 经期</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button id="toggleCalendarBtn" class="px-3 py-1.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition">
           📅 日历
         </button>
@@ -77,12 +82,12 @@
       <button id="nextDayBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 active:bg-slate-200 font-medium text-slate-700">后一天 ▶</button>
     </div>
 
-    <!-- 展开式日历打卡面板（融合大姨妈经期/预测/排卵期标记） -->
+    <!-- 展开式日历打卡面板（融合经期/预测/排卵期标记 + 直接补录操作条） -->
     <section id="calendarSection" class="hidden bg-white rounded-2xl p-4 shadow-xs border border-emerald-200 space-y-3">
       <div class="flex items-center justify-between">
         <button id="prevMonthBtn" class="px-2.5 py-1 text-xs rounded-xl bg-slate-100 active:bg-slate-200">◀ 上月</button>
         <div class="text-center">
-          <h2 id="calendarMonthTitle" class="text-sm font-bold text-slate-900">2026年12月</h2>
+          <h2 id="calendarMonthTitle" class="text-sm font-bold text-slate-900">2027年1月</h2>
           <p class="text-[11px] text-slate-500">已打卡 <strong id="monthCheckinCount" class="text-emerald-600">0</strong> 天 · 热量达标 <strong id="monthGoalCount" class="text-emerald-600">0</strong> 天</p>
         </div>
         <button id="nextMonthBtn" class="px-2.5 py-1 text-xs rounded-xl bg-slate-100 active:bg-slate-200">下月 ▶</button>
@@ -101,6 +106,25 @@
           <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></i>达标</span>
         </div>
         <button id="jumpTodayBtn" class="text-emerald-600 font-semibold">回到今天</button>
+      </div>
+
+      <!-- 日历内经期快捷补录条 -->
+      <div class="rounded-xl p-2.5 border space-y-2" style="background-color: rgba(226, 194, 198, 0.22); border-color: rgba(205, 165, 171, 0.45);">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold" style="color:#6E4950;">🌸 选中日期：<strong id="calSelectedDateText"></strong></span>
+          <span id="calPeriodStatusTag" class="text-[11px] px-2 py-0.5 rounded-full bg-white/80 font-medium" style="color:#6E4950;"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="calPeriodStartBtn" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-white active:scale-95 transition" style="background-color:#EC5E8B;">
+            🩸 记为开始
+          </button>
+          <button id="calPeriodEndBtn" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white border active:scale-95 transition" style="color:#6E4950; border-color: rgba(205, 165, 171, 0.6);">
+            ✨ 记为结束
+          </button>
+          <button id="calPeriodClearBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/90 text-rose-500 border border-rose-200 active:scale-95 transition">
+            删除
+          </button>
+        </div>
       </div>
     </section>
 
@@ -296,9 +320,9 @@
     </div>
   </div>
 
-  <!-- 经期图表与历史数据弹窗 -->
+  <!-- 经期图表与历史数据弹窗（按年分页：一年一页，最新到最旧） -->
   <div id="periodModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 space-y-3.5 max-h-[88vh] flex flex-col safe-bottom-bar">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 space-y-3 max-h-[90vh] flex flex-col safe-bottom-bar">
       <div class="flex items-center justify-between shrink-0">
         <div class="flex items-center gap-4">
           <button id="tabPeriodChart" type="button" class="text-sm font-bold pb-1 border-b-2 transition" style="color:#EC5E8B; border-color:#EC5E8B;">经期图表</button>
@@ -307,11 +331,18 @@
         <button id="closePeriodModalBtn" class="text-xs text-slate-400 px-2 py-1">关闭</button>
       </div>
 
-      <!-- 6 项统计指标 -->
+      <!-- 年份分页器（最新 → 最旧） -->
+      <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-2.5 py-1.5 text-xs shrink-0">
+        <button id="newerYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">◀ 下一年</button>
+        <select id="periodYearSelect" class="bg-transparent font-bold text-slate-900 text-center focus:outline-none"></select>
+        <button id="olderYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">上一年 ▶</button>
+      </div>
+
+      <!-- 当前年份 6 项统计指标 -->
       <div class="grid grid-cols-3 gap-2 text-center shrink-0">
         <div class="rounded-xl p-2" style="background: rgba(236, 94, 139, 0.08);">
-          <div class="text-[11px] text-slate-500">平均周期</div>
-          <div id="statAvgCycle" class="text-base font-bold mt-0.5" style="color:#EC5E8B;">33 天</div>
+          <div class="text-[11px] text-slate-500">当年均周期</div>
+          <div id="statAvgCycle" class="text-base font-bold mt-0.5" style="color:#EC5E8B;">-</div>
         </div>
         <div class="rounded-xl p-2" style="background: rgba(236, 94, 139, 0.08);">
           <div class="text-[11px] text-slate-500">最长周期</div>
@@ -322,8 +353,8 @@
           <div id="statMinCycle" class="text-base font-bold mt-0.5" style="color:#EC5E8B;">-</div>
         </div>
         <div class="rounded-xl p-2 bg-slate-50">
-          <div class="text-[11px] text-slate-500">平均经期</div>
-          <div id="statAvgDays" class="text-base font-bold text-slate-700 mt-0.5">8 天</div>
+          <div class="text-[11px] text-slate-500">当年均经期</div>
+          <div id="statAvgDays" class="text-base font-bold text-slate-700 mt-0.5">-</div>
         </div>
         <div class="rounded-xl p-2 bg-slate-50">
           <div class="text-[11px] text-slate-500">最长经期</div>
@@ -335,21 +366,21 @@
         </div>
       </div>
 
-      <!-- 视图 1：双折线波动曲线 -->
-      <div id="periodChartView" class="space-y-2.5 flex-1 overflow-hidden flex flex-col">
+      <!-- 视图 1：当年双折线波动曲线 -->
+      <div id="periodChartView" class="space-y-2 flex-1 overflow-hidden flex flex-col">
         <div class="flex items-center justify-between text-[11px] text-slate-500 px-1 shrink-0">
           <div class="flex items-center gap-3">
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#A986D9;"></i>周期长度(天)</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#EC5E8B;"></i>经期天数(天)</span>
           </div>
-          <span class="text-slate-400">← 左右滑动查看 →</span>
+          <span id="periodYearCountTip" class="text-slate-400"></span>
         </div>
         <div id="periodChartScroll" class="flex-1 overflow-x-auto overflow-y-hidden border border-slate-100 rounded-2xl bg-slate-50/40 p-2">
           <div id="periodChartSvgBox" class="h-full flex items-center"></div>
         </div>
       </div>
 
-      <!-- 视图 2：历史数据明细与手动补录 -->
+      <!-- 视图 2：当年历史明细与手动补录 -->
       <div id="periodDataView" class="hidden flex-1 overflow-hidden flex flex-col space-y-2.5">
         <div class="flex items-center gap-2 text-xs bg-slate-50 p-2.5 rounded-xl shrink-0">
           <input id="newPeriodStart" type="date" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white" />
@@ -451,17 +482,50 @@
     </div>
   </div>
 
-  <!-- 设置与体重自动算热量弹窗 -->
+  <!-- 设置、云端数据库与体重自动算热量弹窗 -->
   <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 space-y-3.5 max-h-[90vh] overflow-y-auto safe-bottom-bar">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">API、体重算热量与备份</h3>
+        <h3 class="text-base font-bold text-slate-900">API、云端数据库与个人配置</h3>
         <button id="closeSettingsBtn" class="text-xs text-slate-400 px-2 py-1">关闭</button>
       </div>
 
       <div class="space-y-1">
-        <label class="text-xs font-medium text-slate-600">Gemini API Key（仅存本机）</label>
+        <label class="text-xs font-medium text-slate-600">Gemini API Key（仅存本机或私有云库）</label>
         <input id="apiKeyInput" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+      </div>
+
+      <!-- 云端数据库自动同步（GitHub 私有仓库） -->
+      <div class="bg-sky-50/80 border border-sky-200 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-sky-900">☁️ 专属云端数据库（GitHub 私有库）</div>
+            <div class="text-[11px] text-sky-700">填好后自动同步经期/体重/饮食，改版删图标永不丢数据</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-slate-600">GitHub 用户名</label>
+            <input id="cfgGhOwner" type="text" placeholder="xinliuca28" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 mt-0.5 bg-white" />
+          </div>
+          <div>
+            <label class="text-slate-600">私有仓库名</label>
+            <input id="cfgGhRepo" type="text" placeholder="snapfast-data" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 mt-0.5 bg-white" />
+          </div>
+        </div>
+        <div class="text-xs">
+          <label class="text-slate-600">GitHub 同步 Token（仅存在当前设备）</label>
+          <input id="cfgGhToken" type="password" placeholder="github_pat_... 或 ghp_..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 mt-0.5 bg-white" />
+        </div>
+        <label class="flex items-center gap-2 text-[11px] text-sky-900 cursor-pointer">
+          <input id="cfgGhSyncApiKey" type="checkbox" class="w-4 h-4 accent-sky-600" />
+          <span>同时将 Gemini API Key 存入我的私有库（换设备免重输）</span>
+        </label>
+        <div class="flex gap-2 pt-0.5">
+          <button id="cloudPullNowBtn" type="button" class="flex-1 py-2 rounded-xl bg-white border border-sky-300 text-sky-800 text-xs font-semibold active:scale-95 transition">⬇️ 立即从云端恢复</button>
+          <button id="cloudPushNowBtn" type="button" class="flex-1 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold active:scale-95 transition">⬆️ 立即同步到云端</button>
+        </div>
+        <div id="cloudSyncMsg" class="text-[11px] text-sky-800"></div>
       </div>
 
       <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2.5">
@@ -545,7 +609,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-100 space-y-2">
-        <div class="text-xs font-medium text-slate-600">本地数据备份（含体重、饮食与全部经期记录）</div>
+        <div class="text-xs font-medium text-slate-600">本地文件备份（备用）</div>
         <div class="flex gap-2">
           <button id="exportBackupBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">⬇️ 导出 JSON 备份</button>
           <button id="importBackupBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">⬆️ 导入备份恢复</button>
@@ -574,6 +638,7 @@
     })();
 
     const STORAGE_KEY = 'snapfast_v3_state';
+    const CLOUD_CFG_KEY = 'snapfast_cloud_cfg_v1';
     const V2_KEY = 'snapfast_v2_state';
     const V1_KEY = 'snapfast_v1_state';
 
@@ -675,8 +740,26 @@
       return 'snack';
     }
 
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUtf8(b64) {
+      const bin = atob(String(b64 || '').replace(/\s/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
     const defaultState = {
       apiKey: '',
+      updatedAt: 0,
       profile: {
         autoCalc: true,
         gender: 'female',
@@ -699,6 +782,20 @@
       weights: {},
       periods: structuredClone(DEFAULT_PERIOD_SEED)
     };
+
+    function loadCloudCfg() {
+      const saved = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null');
+      return {
+        owner: saved?.owner || 'xinliuca28',
+        repo: saved?.repo || 'snapfast-data',
+        token: saved?.token || '',
+        syncApiKey: saved?.syncApiKey !== false
+      };
+    }
+
+    function saveCloudCfg(cfg) {
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+    }
 
     function loadInitialState() {
       const savedV3 = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -736,17 +833,176 @@
       return base;
     }
 
+    let cloudCfg = loadCloudCfg();
     let state = loadInitialState();
     let selectedDate = getLocalDateStr();
     let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let selectedPeriodYear = null;
     let currentBaseImage = null;
     let currentDraft = null;
     let currentDraftMeal = guessCurrentMealType();
     let selectedModifiers = {};
     let pendingQuickEntry = null;
+    let cloudFileSha = null;
+    let cloudPushTimer = null;
+
+    function isCloudConfigured() {
+      return Boolean(cloudCfg.owner && cloudCfg.repo && cloudCfg.token);
+    }
+
+    function setCloudPill(text, tone = 'slate') {
+      const el = document.getElementById('cloudStatusPill');
+      if (!el) return;
+      el.textContent = text;
+      const styles = {
+        slate: 'bg-slate-100 text-slate-500',
+        syncing: 'bg-sky-100 text-sky-700',
+        ok: 'bg-emerald-100 text-emerald-700',
+        err: 'bg-rose-100 text-rose-700'
+      };
+      el.className = `text-[10px] px-2 py-0.5 rounded-full font-medium active:scale-95 transition truncate ${styles[tone] || styles.slate}`;
+    }
+
+    function setCloudMsg(msg) {
+      const el = document.getElementById('cloudSyncMsg');
+      if (el) el.textContent = msg;
+    }
+
+    function getGitHubApiUrl() {
+      return `https://api.github.com/repos/${encodeURIComponent(cloudCfg.owner)}/${encodeURIComponent(cloudCfg.repo)}/contents/snapfast-data.json`;
+    }
+
+    async function cloudPull({ forceOverwrite = false, silent = false } = {}) {
+      if (!isCloudConfigured()) {
+        setCloudPill('☁️ 本地模式', 'slate');
+        return false;
+      }
+      setCloudPill('☁️ 同步中...', 'syncing');
+      try {
+        const res = await fetch(`${getGitHubApiUrl()}?t=${Date.now()}`, {
+          headers: {
+            Authorization: `Bearer ${cloudCfg.token}`,
+            Accept: 'application/vnd.github+json'
+          }
+        });
+        if (res.status === 404) {
+          cloudFileSha = null;
+          // 首次建库：自动把当前数据推上去初始化
+          await cloudPush({ silent: true });
+          return true;
+        }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const meta = await res.json();
+        cloudFileSha = meta.sha || null;
+        const remote = JSON.parse(base64ToUtf8(meta.content || ''));
+        const remoteTs = Number(remote.updatedAt || 0);
+        const localTs = Number(state.updatedAt || 0);
+        const localEmpty = !Object.keys(state.dailyLogs || {}).length && !Object.keys(state.weights || {}).length;
+
+        if (forceOverwrite || remoteTs > localTs || (localEmpty && remoteTs > 0)) {
+          const keepKey = state.apiKey;
+          state = {
+            ...structuredClone(defaultState),
+            ...remote,
+            profile: { ...defaultState.profile, ...(remote.profile || {}) },
+            targets: { ...defaultState.targets, ...(remote.targets || {}) },
+            fasting: { ...defaultState.fasting, ...(remote.fasting || {}) },
+            periods: Array.isArray(remote.periods) && remote.periods.length ? remote.periods : structuredClone(DEFAULT_PERIOD_SEED),
+            apiKey: remote.apiKey || keepKey
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderDashboard();
+          renderFasting();
+          setCloudMsg(`✅ 已从云端恢复（${new Date(remoteTs || Date.now()).toLocaleTimeString()}）`);
+        } else if (localTs > remoteTs) {
+          await cloudPush({ silent: true });
+        }
+        setCloudPill('☁️ 已同步', 'ok');
+        return true;
+      } catch (err) {
+        setCloudPill('⚠️ 同步异常', 'err');
+        setCloudMsg(`拉取失败：${err.message}（请检查仓库名和 Token 权限）`);
+        if (!silent) alert(`云端恢复失败：${err.message}`);
+        return false;
+      }
+    }
+
+    async function cloudPush({ silent = true, retried = false } = {}) {
+      if (!isCloudConfigured()) {
+        setCloudPill('☁️ 本地模式', 'slate');
+        return false;
+      }
+      setCloudPill('☁️ 同步中...', 'syncing');
+      try {
+        // 如果不知道 sha，先轻查一次防止 422/409
+        if (!cloudFileSha) {
+          const checkRes = await fetch(`${getGitHubApiUrl()}?t=${Date.now()}`, {
+            headers: {
+              Authorization: `Bearer ${cloudCfg.token}`,
+              Accept: 'application/vnd.github+json'
+            }
+          });
+          if (checkRes.ok) {
+            const checkData = await checkRes.json();
+            cloudFileSha = checkData.sha || null;
+          }
+        }
+
+        const payload = {
+          ...state,
+          apiKey: cloudCfg.syncApiKey ? (state.apiKey || '') : ''
+        };
+        const body = {
+          message: `Sync SnapFast ${getLocalDateStr()}`,
+          content: utf8ToBase64(JSON.stringify(payload, null, 2))
+        };
+        if (cloudFileSha) body.sha = cloudFileSha;
+
+        const res = await fetch(getGitHubApiUrl(), {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${cloudCfg.token}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (res.status === 409 && !retried) {
+          cloudFileSha = null;
+          return cloudPush({ silent, retried: true });
+        }
+        if (!res.ok) {
+          const errTxt = await res.text();
+          throw new Error(`HTTP ${res.status} ${errTxt.slice(0, 80)}`);
+        }
+        const out = await res.json();
+        cloudFileSha = out.content?.sha || cloudFileSha;
+        setCloudPill('☁️ 已同步', 'ok');
+        setCloudMsg(`✅ 已同步到私有库（${new Date().toLocaleTimeString()}）`);
+        return true;
+      } catch (err) {
+        setCloudPill('⚠️ 同步异常', 'err');
+        setCloudMsg(`上传失败：${err.message}`);
+        if (!silent) alert(`云端上传失败：${err.message}`);
+        return false;
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!isCloudConfigured()) return;
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => {
+        cloudPush({ silent: true });
+      }, 1500);
+    }
 
     function saveState() {
+      state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      scheduleCloudPush();
     }
 
     function getSortedPeriods() {
@@ -756,11 +1012,13 @@
 
     function computePeriodStats() {
       const list = getSortedPeriods();
+      const cycleMap = {};
       const cycles = [];
       const normalCycles = [];
       for (let i = 1; i < list.length; i++) {
         const c = diffDaysStr(list[i].start, list[i - 1].start);
         if (c > 0) {
+          cycleMap[list[i].start] = c;
           cycles.push(c);
           if (c >= 15 && c <= 95) normalCycles.push(c);
         }
@@ -777,25 +1035,22 @@
 
       const latest = list[0] || null;
       const nextStart = latest ? shiftDateStr(latest.start, avgCycle) : null;
-      return { list, avgCycle, maxCycle, minCycle, avgDays, maxDays, minDays, latest, nextStart };
+      return { list, cycleMap, avgCycle, maxCycle, minCycle, avgDays, maxDays, minDays, latest, nextStart };
     }
 
     function getPeriodDayStatus(dateStr, stats) {
-      // 1. 实际经期
       for (const p of stats.list) {
         const offset = diffDaysStr(p.start, dateStr);
         if (offset >= 0 && offset < Number(p.days || 8)) {
           return { type: 'actual', dayNum: offset + 1, period: p };
         }
       }
-      // 2. 预测经期
       if (stats.nextStart) {
         const pOff = diffDaysStr(stats.nextStart, dateStr);
         if (pOff >= 0 && pOff < stats.avgDays) {
           return { type: 'predicted', dayNum: pOff + 1 };
         }
       }
-      // 3. 排卵期 & 排卵日（下次经期前 14 天为排卵日，前 5 后 4 为排卵期）
       const checkOvulation = (refNextStart) => {
         if (!refNextStart) return null;
         const ovDay = shiftDateStr(refNextStart, -14);
@@ -811,6 +1066,33 @@
         if (histOv) return histOv;
       }
       return { type: 'none' };
+    }
+
+    function handleMarkPeriodStart(targetDate) {
+      const stats = computePeriodStats();
+      const exists = state.periods.find(p => p.start === targetDate);
+      if (exists) {
+        alert(`${targetDate} 已经记为经期开始日了。`);
+        return;
+      }
+      state.periods.push({ start: targetDate, days: stats.avgDays || 8 });
+      saveState();
+      renderDashboard();
+    }
+
+    function handleMarkPeriodEnd(targetDate) {
+      const list = getSortedPeriods();
+      const target = list.find(p => {
+        const diff = diffDaysStr(p.start, targetDate);
+        return diff >= 0 && diff <= 25;
+      });
+      if (!target) {
+        alert(`在 ${targetDate} 之前 25 天内没有找到经期开始记录，请先在开始日点击「记为开始」。`);
+        return;
+      }
+      target.days = diffDaysStr(target.start, targetDate) + 1;
+      saveState();
+      renderDashboard();
     }
 
     function renderPeriodCard() {
@@ -852,37 +1134,38 @@
       }
     }
 
-    function renderPeriodChart(stats) {
+    function getAvailablePeriodYears(list) {
+      const set = new Set(list.map(p => p.start.slice(0, 4)));
+      return Array.from(set).sort((a, b) => b.localeCompare(a));
+    }
+
+    function renderPeriodChartForYear(yearRecordsDesc, cycleMap) {
       const box = document.getElementById('periodChartSvgBox');
-      // 取最近 30 条记录，按时间从旧到新排列（左旧右新）
-      const asc = [...stats.list].slice(0, 30).reverse();
-      if (asc.length < 2) {
-        box.innerHTML = '<div class="text-xs text-slate-400 p-4">记录满 2 次经期后自动生成波动曲线</div>';
+      // 单年图表：从左到右按 1月 → 12月 排列
+      const asc = [...yearRecordsDesc].reverse();
+      if (!asc.length) {
+        box.innerHTML = '<div class="text-xs text-slate-400 p-4">该年份暂无记录</div>';
         return;
       }
 
-      const data = asc.map((item, i) => {
-        let cycle = null;
-        if (i < asc.length - 1) {
-          cycle = diffDaysStr(item.start, asc[i + 1].start);
-        }
+      const data = asc.map(item => {
         const parts = item.start.split('-');
         return {
           label: `${Number(parts[1])}/${Number(parts[2])}`,
           days: Number(item.days || 8),
-          cycle
+          cycle: cycleMap[item.start] || null
         };
       });
 
       const stepX = 52;
       const padX = 28;
-      const width = Math.max(320, padX * 2 + (data.length - 1) * stepX);
-      const height = 220;
-      const topY = 24, midY = 128, botY = 186;
+      const width = Math.max(310, padX * 2 + Math.max(1, data.length - 1) * stepX);
+      const height = 216;
+      const topY = 24, midY = 124, botY = 182;
 
       const validCycles = data.map(d => d.cycle).filter(v => v !== null && v > 0);
-      const maxC = Math.max(45, ...validCycles);
-      const minC = Math.min(20, ...validCycles);
+      const maxC = validCycles.length ? Math.max(40, ...validCycles) : 45;
+      const minC = validCycles.length ? Math.min(20, ...validCycles) : 20;
       const maxD = Math.max(12, ...data.map(d => d.days));
       const minD = Math.min(3, ...data.map(d => d.days));
 
@@ -890,7 +1173,7 @@
       const dayPts = [];
 
       data.forEach((d, i) => {
-        const x = padX + i * stepX;
+        const x = data.length === 1 ? width / 2 : (padX + i * stepX);
         const yDay = botY - ((d.days - minD) / (maxD - minD || 1)) * (botY - (midY + 24));
         dayPts.push({ x, y: yDay, val: d.days, label: d.label });
 
@@ -898,7 +1181,6 @@
           const yCyc = (midY - 14) - ((d.cycle - minC) / (maxC - minC || 1)) * ((midY - 14) - topY);
           cyclePts.push({ x, y: yCyc, val: d.cycle });
         } else if (cyclePts.length) {
-          // 最新一次尚未结束的当前周期，水平虚线延伸
           cyclePts.push({ x, y: cyclePts[cyclePts.length - 1].y, val: '' });
         }
       });
@@ -910,16 +1192,12 @@
         <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="block">
           <line x1="0" y1="${midY + 8}" x2="${width}" y2="${midY + 8}" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1" />
           <line x1="0" y1="${botY + 10}" x2="${width}" y2="${botY + 10}" stroke="#e2e8f0" stroke-width="1" />
-
-          <!-- 上方紫色周期折线 -->
-          <polyline fill="none" stroke="#A986D9" stroke-width="2" points="${cycPoly}" />
+          ${cyclePts.length > 1 ? `<polyline fill="none" stroke="#A986D9" stroke-width="2" points="${cycPoly}" />` : ''}
           ${cyclePts.map(p => `
             <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#A986D9" />
             ${p.val ? `<text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="11" fill="#64748b" font-weight="500">${p.val}</text>` : ''}
           `).join('')}
-
-          <!-- 下方粉色经期天数折线 -->
-          <polyline fill="none" stroke="#EC5E8B" stroke-width="2" points="${dayPoly}" />
+          ${dayPts.length > 1 ? `<polyline fill="none" stroke="#EC5E8B" stroke-width="2" points="${dayPoly}" />` : ''}
           ${dayPts.map(p => `
             <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#EC5E8B" />
             <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="11" fill="#64748b" font-weight="500">${p.val}</text>
@@ -928,36 +1206,62 @@
         </svg>
       `;
 
-      // 自动滚动到最右侧（最新日期）
       const scrollEl = document.getElementById('periodChartScroll');
       setTimeout(() => { scrollEl.scrollLeft = scrollEl.scrollWidth; }, 30);
     }
 
     function renderPeriodModal() {
       const stats = computePeriodStats();
-      document.getElementById('statAvgCycle').textContent = stats.avgCycle ? `${stats.avgCycle} 天` : '-';
-      document.getElementById('statMaxCycle').textContent = stats.maxCycle ? `${stats.maxCycle} 天` : '-';
-      document.getElementById('statMinCycle').textContent = stats.minCycle ? `${stats.minCycle} 天` : '-';
-      document.getElementById('statAvgDays').textContent = stats.avgDays ? `${stats.avgDays} 天` : '-';
-      document.getElementById('statMaxDays').textContent = stats.maxDays ? `${stats.maxDays} 天` : '-';
-      document.getElementById('statMinDays').textContent = stats.minDays ? `${stats.minDays} 天` : '-';
+      const years = getAvailablePeriodYears(stats.list);
+      if (!years.length) years.push(getLocalDateStr().slice(0, 4));
+      if (!selectedPeriodYear || !years.includes(selectedPeriodYear)) {
+        selectedPeriodYear = years[0]; // 默认最新年份
+      }
 
-      renderPeriodChart(stats);
+      const yIdx = years.indexOf(selectedPeriodYear);
+      const yearSelect = document.getElementById('periodYearSelect');
+      yearSelect.innerHTML = years.map(y => {
+        const cnt = stats.list.filter(p => p.start.startsWith(y + '-')).length;
+        return `<option value="${y}" ${y === selectedPeriodYear ? 'selected' : ''}>${y}年（共 ${cnt} 次）</option>`;
+      }).join('');
+
+      const newerBtn = document.getElementById('newerYearBtn');
+      const olderBtn = document.getElementById('olderYearBtn');
+      newerBtn.disabled = yIdx <= 0;
+      olderBtn.disabled = yIdx >= years.length - 1;
+      newerBtn.textContent = yIdx > 0 ? `◀ ${years[yIdx - 1]}年` : '◀ 最新';
+      olderBtn.textContent = yIdx < years.length - 1 ? `${years[yIdx + 1]}年 ▶` : '最早 ▶';
+
+      // 当年数据（最新到最旧）
+      const yearList = stats.list.filter(p => p.start.startsWith(selectedPeriodYear + '-'));
+      const yearCycles = yearList.map(p => stats.cycleMap[p.start]).filter(v => v > 0);
+      const yearDays = yearList.map(p => Number(p.days || 8)).filter(v => v > 0);
+
+      document.getElementById('statAvgCycle').textContent = yearCycles.length ? `${Math.round(yearCycles.reduce((s, x) => s + x, 0) / yearCycles.length)} 天` : '-';
+      document.getElementById('statMaxCycle').textContent = yearCycles.length ? `${Math.max(...yearCycles)} 天` : '-';
+      document.getElementById('statMinCycle').textContent = yearCycles.length ? `${Math.min(...yearCycles)} 天` : '-';
+      document.getElementById('statAvgDays').textContent = yearDays.length ? `${Math.round(yearDays.reduce((s, x) => s + x, 0) / yearDays.length)} 天` : '-';
+      document.getElementById('statMaxDays').textContent = yearDays.length ? `${Math.max(...yearDays)} 天` : '-';
+      document.getElementById('statMinDays').textContent = yearDays.length ? `${Math.min(...yearDays)} 天` : '-';
+      document.getElementById('periodYearCountTip').textContent = `${selectedPeriodYear}年 · ${yearList.length}次`;
+
+      renderPeriodChartForYear(yearList, stats.cycleMap);
 
       const listEl = document.getElementById('periodHistoryList');
-      listEl.innerHTML = stats.list.map((p, idx) => {
-        const cycleLen = idx === 0 ? '当前周期' : `${diffDaysStr(p.start, stats.list[idx - 1].start)} 天`;
+      listEl.innerHTML = yearList.length ? yearList.map(p => {
+        const cLen = stats.cycleMap[p.start];
+        const cycleLabel = cLen ? `${cLen} 天` : (stats.latest && p.start === stats.latest.start ? '当前周期' : '-');
         return `
           <div class="grid grid-cols-4 text-center items-center py-2">
             <div class="font-medium text-slate-800">${p.start}</div>
             <div class="text-slate-600">${p.days} 天</div>
-            <div class="text-slate-500">${cycleLen}</div>
+            <div class="text-slate-500">${cycleLabel}</div>
             <div>
               <button type="button" data-pstart="${p.start}" class="del-period-btn text-rose-400 active:text-rose-600 px-2">删除</button>
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') : '<div class="py-6 text-center text-slate-400">该年份暂无记录</div>';
 
       listEl.querySelectorAll('.del-period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -995,6 +1299,27 @@
 
     document.getElementById('tabPeriodChart').addEventListener('click', () => switchPeriodTab('chart'));
     document.getElementById('tabPeriodData').addEventListener('click', () => switchPeriodTab('data'));
+
+    document.getElementById('periodYearSelect').addEventListener('change', (e) => {
+      selectedPeriodYear = e.target.value;
+      renderPeriodModal();
+    });
+    document.getElementById('newerYearBtn').addEventListener('click', () => {
+      const years = getAvailablePeriodYears(computePeriodStats().list);
+      const idx = years.indexOf(selectedPeriodYear);
+      if (idx > 0) {
+        selectedPeriodYear = years[idx - 1];
+        renderPeriodModal();
+      }
+    });
+    document.getElementById('olderYearBtn').addEventListener('click', () => {
+      const years = getAvailablePeriodYears(computePeriodStats().list);
+      const idx = years.indexOf(selectedPeriodYear);
+      if (idx >= 0 && idx < years.length - 1) {
+        selectedPeriodYear = years[idx + 1];
+        renderPeriodModal();
+      }
+    });
 
     function getLogsForDate(dateStr) {
       if (!state.dailyLogs[dateStr]) state.dailyLogs[dateStr] = [];
@@ -1233,7 +1558,6 @@
             : '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>';
         }
 
-        // 数字圆形徽章（还原大姨妈：实心粉=经期、浅粉=预测、淡紫=排卵期、双圈紫=排卵日）
         let circleStyle = '';
         let circleCls = 'w-7 h-7 rounded-full flex items-center justify-center text-xs leading-none';
         if (pInfo.type === 'actual') {
@@ -1272,6 +1596,29 @@
           renderDashboard();
         });
       });
+
+      // 更新日历底部经期补录条
+      document.getElementById('calSelectedDateText').textContent = selectedDate;
+      const selInfo = getPeriodDayStatus(selectedDate, pStats);
+      const tagEl = document.getElementById('calPeriodStatusTag');
+      const clearBtn = document.getElementById('calPeriodClearBtn');
+      if (selInfo.type === 'actual') {
+        tagEl.textContent = `经期第 ${selInfo.dayNum} 天（始于 ${selInfo.period.start.slice(5)}）`;
+        clearBtn.classList.remove('hidden');
+        clearBtn.dataset.pstart = selInfo.period.start;
+      } else if (selInfo.type === 'predicted') {
+        tagEl.textContent = '预测经期';
+        clearBtn.classList.add('hidden');
+      } else if (selInfo.type === 'ovulationDay') {
+        tagEl.textContent = '排卵日';
+        clearBtn.classList.add('hidden');
+      } else if (selInfo.type === 'ovulation') {
+        tagEl.textContent = '排卵期';
+        clearBtn.classList.add('hidden');
+      } else {
+        tagEl.textContent = '未标记经期';
+        clearBtn.classList.add('hidden');
+      }
     }
 
     function parseTimeToMins(tStr) {
@@ -1550,30 +1897,16 @@
       setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
     }
 
-    // 经期快捷操作与弹窗事件
-    document.getElementById('periodStartBtn').addEventListener('click', () => {
-      const stats = computePeriodStats();
-      const exists = state.periods.find(p => p.start === selectedDate);
-      if (exists) {
-        alert(`${selectedDate} 已经记为经期开始日了。`);
-        return;
-      }
-      state.periods.push({ start: selectedDate, days: stats.avgDays || 8 });
-      saveState();
-      renderDashboard();
-    });
-
-    document.getElementById('periodEndBtn').addEventListener('click', () => {
-      const list = getSortedPeriods();
-      const target = list.find(p => {
-        const diff = diffDaysStr(p.start, selectedDate);
-        return diff >= 0 && diff <= 25;
-      });
-      if (!target) {
-        alert(`在 ${selectedDate} 之前 25 天内没有找到经期开始记录，请先在开始日点击「来了」。`);
-        return;
-      }
-      target.days = diffDaysStr(target.start, selectedDate) + 1;
+    // 经期卡片 & 日历内补录事件
+    document.getElementById('periodStartBtn').addEventListener('click', () => handleMarkPeriodStart(selectedDate));
+    document.getElementById('periodEndBtn').addEventListener('click', () => handleMarkPeriodEnd(selectedDate));
+    document.getElementById('calPeriodStartBtn').addEventListener('click', () => handleMarkPeriodStart(selectedDate));
+    document.getElementById('calPeriodEndBtn').addEventListener('click', () => handleMarkPeriodEnd(selectedDate));
+    document.getElementById('calPeriodClearBtn').addEventListener('click', (e) => {
+      const st = e.currentTarget.dataset.pstart;
+      if (!st) return;
+      if (!confirm(`确定删除 ${st} 开始的这次经期记录？`)) return;
+      state.periods = state.periods.filter(x => x.start !== st);
       saveState();
       renderDashboard();
     });
@@ -1581,6 +1914,7 @@
     document.getElementById('openPeriodModalBtn').addEventListener('click', () => {
       document.getElementById('newPeriodStart').value = selectedDate;
       document.getElementById('newPeriodDays').value = computePeriodStats().avgDays || 8;
+      selectedPeriodYear = null;
       renderPeriodModal();
       switchPeriodTab('chart');
       document.getElementById('periodModal').classList.remove('hidden');
@@ -1600,9 +1934,19 @@
       } else {
         state.periods.push({ start: st, days });
       }
+      selectedPeriodYear = st.slice(0, 4);
       saveState();
       renderPeriodModal();
       renderDashboard();
+    });
+
+    // 顶部云状态点击：已配置则手动同步，未配置则打开设置
+    document.getElementById('cloudStatusPill').addEventListener('click', () => {
+      if (isCloudConfigured()) {
+        cloudPull({ forceOverwrite: false, silent: false });
+      } else {
+        document.getElementById('openSettingsBtn').click();
+      }
     });
 
     document.querySelectorAll('.meal-tab-btn').forEach(btn => {
@@ -1978,8 +2322,47 @@
       document.getElementById(id).addEventListener('change', updateSettingsAutoPreview);
     });
 
+    function readCloudInputsIntoCfg() {
+      cloudCfg = {
+        owner: document.getElementById('cfgGhOwner').value.trim(),
+        repo: document.getElementById('cfgGhRepo').value.trim(),
+        token: document.getElementById('cfgGhToken').value.trim(),
+        syncApiKey: document.getElementById('cfgGhSyncApiKey').checked
+      };
+      saveCloudCfg(cloudCfg);
+    }
+
+    document.getElementById('cloudPullNowBtn').addEventListener('click', async () => {
+      readCloudInputsIntoCfg();
+      if (!isCloudConfigured()) {
+        alert('请先填写 GitHub 用户名、私有仓库名和 Token。');
+        return;
+      }
+      const ok = await cloudPull({ forceOverwrite: true, silent: false });
+      if (ok) {
+        document.getElementById('apiKeyInput').value = state.apiKey || '';
+      }
+    });
+
+    document.getElementById('cloudPushNowBtn').addEventListener('click', async () => {
+      readCloudInputsIntoCfg();
+      state.apiKey = document.getElementById('apiKeyInput').value.trim();
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!isCloudConfigured()) {
+        alert('请先填写 GitHub 用户名、私有仓库名和 Token。');
+        return;
+      }
+      await cloudPush({ silent: false });
+    });
+
     document.getElementById('openSettingsBtn').addEventListener('click', () => {
       document.getElementById('apiKeyInput').value = state.apiKey || '';
+      document.getElementById('cfgGhOwner').value = cloudCfg.owner || 'xinliuca28';
+      document.getElementById('cfgGhRepo').value = cloudCfg.repo || 'snapfast-data';
+      document.getElementById('cfgGhToken').value = cloudCfg.token || '';
+      document.getElementById('cfgGhSyncApiKey').checked = cloudCfg.syncApiKey !== false;
+
       document.getElementById('cfgAutoCalc').checked = !!state.profile.autoCalc;
       document.getElementById('cfgGender').value = state.profile.gender || 'female';
       document.getElementById('cfgHeight').value = state.profile.heightCm || 163;
@@ -2003,6 +2386,7 @@
     });
 
     document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      readCloudInputsIntoCfg();
       state.apiKey = document.getElementById('apiKeyInput').value.trim();
       state.profile = {
         autoCalc: document.getElementById('cfgAutoCalc').checked,
@@ -2070,6 +2454,9 @@
 
     renderDashboard();
     renderFasting();
+    if (isCloudConfigured()) {
+      cloudPull({ forceOverwrite: false, silent: true });
+    }
     setInterval(renderFasting, 30000);
   </script>
 </body>
