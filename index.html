@@ -323,7 +323,7 @@
     </div>
   </div>
 
-  <!-- 经期图表与历史数据弹窗（图表支持全历史左右滑动联动，数据按年分页） -->
+  <!-- 经期图表与历史数据弹窗（严格一年一页，支持左右滑翻年） -->
   <div id="periodModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 space-y-3 max-h-[90vh] flex flex-col safe-bottom-bar">
       <div class="flex items-center justify-between shrink-0">
@@ -334,14 +334,14 @@
         <button id="closePeriodModalBtn" class="text-xs text-slate-400 px-2 py-1">关闭</button>
       </div>
 
-      <!-- 年份切换条（滑动图表时自动同步更新） -->
+      <!-- 年份分页器（最新 → 最旧） -->
       <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-2.5 py-1.5 text-xs shrink-0">
-        <button id="newerYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">◀ 下一年</button>
+        <button id="olderYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">◀ 上一年</button>
         <select id="periodYearSelect" class="bg-transparent font-bold text-slate-900 text-center focus:outline-none"></select>
-        <button id="olderYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">上一年 ▶</button>
+        <button id="newerYearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 disabled:opacity-35">下一年 ▶</button>
       </div>
 
-      <!-- 当前年份 6 项统计指标 -->
+      <!-- 当年 6 项统计指标 -->
       <div class="grid grid-cols-3 gap-2 text-center shrink-0">
         <div class="rounded-xl p-2" style="background: rgba(236, 94, 139, 0.08);">
           <div class="text-[11px] text-slate-500">当年均周期</div>
@@ -369,19 +369,19 @@
         </div>
       </div>
 
-      <!-- 视图 1：全历史连续双折线波动曲线 -->
+      <!-- 视图 1：当年双折线波动曲线（一年一页，滑到边缘继续左右滑可翻年） -->
       <div id="periodChartView" class="space-y-2 flex-1 overflow-hidden flex flex-col">
         <div class="flex items-center justify-between text-[11px] text-slate-500 px-1 shrink-0 gap-2">
           <div class="flex items-center gap-3 shrink-0">
-            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#A986D9;"></i>周期</span>
-            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#EC5E8B;"></i>经期</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#A986D9;"></i>周期(天)</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#EC5E8B;"></i>经期(天)</span>
           </div>
-          <span id="periodChartRangeText" class="font-semibold text-slate-700 truncate"></span>
+          <span id="periodYearCountTip" class="font-semibold text-slate-700 truncate"></span>
         </div>
         <div id="periodChartScroll" class="flex-1 overflow-x-auto overflow-y-hidden touch-scroll-x border border-slate-100 rounded-2xl bg-slate-50/40 p-2">
           <div id="periodChartSvgBox" class="h-full flex items-center"></div>
         </div>
-        <div class="text-center text-[11px] text-slate-400 shrink-0">← 左右滑动曲线可连续翻阅各年记录 →</div>
+        <div class="text-center text-[11px] text-slate-400 shrink-0">← 滑到边缘继续左右滑可翻上一年 / 下一年 →</div>
       </div>
 
       <!-- 视图 2：当年历史明细与手动补录 -->
@@ -842,10 +842,6 @@
     let selectedDate = getLocalDateStr();
     let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let selectedPeriodYear = null;
-    let currentPeriodTab = 'chart';
-    let chartMetaPoints = [];
-    let programmaticScrollUntil = 0;
-    let chartScrollRaf = null;
     let currentBaseImage = null;
     let currentDraft = null;
     let currentDraftMeal = guessCurrentMealType();
@@ -1145,59 +1141,46 @@
       return Array.from(set).sort((a, b) => b.localeCompare(a));
     }
 
-    // 渲染全历史连续双折线曲线（大号日期标识 + 跨年分隔线）
-    function renderAllPeriodsChart(stats) {
+    // 仅渲染当前年份（一年一页）的双折线曲线，大号清晰日期
+    function renderPeriodChartForYear(yearRecordsDesc, cycleMap, scrollToEdge = 'right') {
       const box = document.getElementById('periodChartSvgBox');
-      const asc = [...stats.list].reverse();
-      chartMetaPoints = [];
-
+      const asc = [...yearRecordsDesc].reverse(); // 当年从 1月 -> 12月
       if (!asc.length) {
-        box.innerHTML = '<div class="text-xs text-slate-400 p-4">暂无经期记录</div>';
+        box.innerHTML = '<div class="text-xs text-slate-400 p-4">该年份暂无记录</div>';
         return;
       }
 
       const data = asc.map(item => {
         const parts = item.start.split('-');
         return {
-          start: item.start,
-          year: parts[0],
           label: `${Number(parts[1])}/${Number(parts[2])}`,
           days: Number(item.days || 8),
-          cycle: stats.cycleMap[item.start] || null
+          cycle: cycleMap[item.start] || null
         };
       });
 
       const stepX = 64;
       const padX = 36;
-      const width = Math.max(320, padX * 2 + Math.max(1, data.length - 1) * stepX);
-      const height = 244;
-      const topY = 30, midY = 132, botY = 196;
+      const width = Math.max(310, padX * 2 + Math.max(1, data.length - 1) * stepX);
+      const height = 240;
+      const topY = 26, midY = 128, botY = 192;
 
       const validCycles = data.map(d => d.cycle).filter(v => v !== null && v > 0);
-      const maxC = validCycles.length ? Math.min(110, Math.max(45, ...validCycles)) : 45;
+      const maxC = validCycles.length ? Math.max(40, ...validCycles) : 45;
       const minC = validCycles.length ? Math.min(20, ...validCycles) : 20;
-      const maxD = Math.max(14, ...data.map(d => Math.min(20, d.days)));
+      const maxD = Math.max(12, ...data.map(d => d.days));
       const minD = Math.min(3, ...data.map(d => d.days));
 
       const cyclePts = [];
       const dayPts = [];
-      const yearDividers = [];
 
       data.forEach((d, i) => {
         const x = data.length === 1 ? width / 2 : (padX + i * stepX);
-        chartMetaPoints.push({ x, year: d.year, start: d.start, label: d.label });
-
-        if (i === 0 || data[i - 1].year !== d.year) {
-          yearDividers.push({ x: i === 0 ? Math.max(8, x - 26) : (x - stepX / 2), year: d.year });
-        }
-
-        const clampedDay = Math.min(maxD, Math.max(minD, d.days));
-        const yDay = botY - ((clampedDay - minD) / (maxD - minD || 1)) * (botY - (midY + 28));
+        const yDay = botY - ((d.days - minD) / (maxD - minD || 1)) * (botY - (midY + 26));
         dayPts.push({ x, y: yDay, val: d.days, label: d.label });
 
         if (d.cycle !== null) {
-          const clampedC = Math.min(maxC, Math.max(minC, d.cycle));
-          const yCyc = (midY - 12) - ((clampedC - minC) / (maxC - minC || 1)) * ((midY - 12) - topY);
+          const yCyc = (midY - 12) - ((d.cycle - minC) / (maxC - minC || 1)) * ((midY - 12) - topY);
           cyclePts.push({ x, y: yCyc, val: d.cycle });
         } else if (cyclePts.length) {
           cyclePts.push({ x, y: cyclePts[cyclePts.length - 1].y, val: '' });
@@ -1209,23 +1192,15 @@
 
       box.innerHTML = `
         <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="block">
-          ${yearDividers.map(yd => `
-            <line x1="${yd.x}" y1="6" x2="${yd.x}" y2="${botY + 14}" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1" />
-            <rect x="${yd.x + 4}" y="4" width="38" height="16" rx="8" fill="#f1f5f9" />
-            <text x="${yd.x + 23}" y="15.5" text-anchor="middle" font-size="11" fill="#475569" font-weight="700">${yd.year}</text>
-          `).join('')}
-
           <line x1="0" y1="${midY + 10}" x2="${width}" y2="${midY + 10}" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1" />
           <line x1="0" y1="${botY + 14}" x2="${width}" y2="${botY + 14}" stroke="#e2e8f0" stroke-width="1" />
 
-          <!-- 上方紫色周期折线 -->
           ${cyclePts.length > 1 ? `<polyline fill="none" stroke="#A986D9" stroke-width="2.2" points="${cycPoly}" />` : ''}
           ${cyclePts.map(p => `
             <circle cx="${p.x}" cy="${p.y}" r="5" fill="#A986D9" />
             ${p.val ? `<text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="12" fill="#475569" font-weight="600">${p.val}</text>` : ''}
           `).join('')}
 
-          <!-- 下方粉色经期天数折线 -->
           ${dayPts.length > 1 ? `<polyline fill="none" stroke="#EC5E8B" stroke-width="2.2" points="${dayPoly}" />` : ''}
           ${dayPts.map(p => `
             <circle cx="${p.x}" cy="${p.y}" r="5" fill="#EC5E8B" />
@@ -1234,13 +1209,19 @@
           `).join('')}
         </svg>
       `;
+
+      const scrollEl = document.getElementById('periodChartScroll');
+      setTimeout(() => {
+        scrollEl.scrollLeft = scrollToEdge === 'left' ? 0 : scrollEl.scrollWidth;
+      }, 20);
     }
 
-    function updatePeriodYearUI(stats) {
+    function renderPeriodModal(scrollToEdge = 'right') {
+      const stats = computePeriodStats();
       const years = getAvailablePeriodYears(stats.list);
       if (!years.length) years.push(getLocalDateStr().slice(0, 4));
       if (!selectedPeriodYear || !years.includes(selectedPeriodYear)) {
-        selectedPeriodYear = years[0];
+        selectedPeriodYear = years[0]; // 默认最新年份
       }
 
       const yIdx = years.indexOf(selectedPeriodYear);
@@ -1250,14 +1231,14 @@
         return `<option value="${y}" ${y === selectedPeriodYear ? 'selected' : ''}>${y}年（共 ${cnt} 次）</option>`;
       }).join('');
 
-      const newerBtn = document.getElementById('newerYearBtn');
       const olderBtn = document.getElementById('olderYearBtn');
-      newerBtn.disabled = yIdx <= 0;
+      const newerBtn = document.getElementById('newerYearBtn');
       olderBtn.disabled = yIdx >= years.length - 1;
-      newerBtn.textContent = yIdx > 0 ? `◀ ${years[yIdx - 1]}年` : '◀ 最新';
-      olderBtn.textContent = yIdx < years.length - 1 ? `${years[yIdx + 1]}年 ▶` : '最早 ▶';
+      newerBtn.disabled = yIdx <= 0;
+      olderBtn.textContent = yIdx < years.length - 1 ? `◀ ${years[yIdx + 1]}年` : '◀ 最早';
+      newerBtn.textContent = yIdx > 0 ? `${years[yIdx - 1]}年 ▶` : '最新 ▶';
 
-      // 当年统计与明细（最新到最旧）
+      // 当年数据（最新到最旧）
       const yearList = stats.list.filter(p => p.start.startsWith(selectedPeriodYear + '-'));
       const yearCycles = yearList.map(p => stats.cycleMap[p.start]).filter(v => v > 0);
       const yearDays = yearList.map(p => Number(p.days || 8)).filter(v => v > 0);
@@ -1268,6 +1249,9 @@
       document.getElementById('statAvgDays').textContent = yearDays.length ? `${Math.round(yearDays.reduce((s, x) => s + x, 0) / yearDays.length)} 天` : '-';
       document.getElementById('statMaxDays').textContent = yearDays.length ? `${Math.max(...yearDays)} 天` : '-';
       document.getElementById('statMinDays').textContent = yearDays.length ? `${Math.min(...yearDays)} 天` : '-';
+      document.getElementById('periodYearCountTip').textContent = `${selectedPeriodYear}年 · 共 ${yearList.length} 次`;
+
+      renderPeriodChartForYear(yearList, stats.cycleMap, scrollToEdge);
 
       const listEl = document.getElementById('periodHistoryList');
       listEl.innerHTML = yearList.length ? yearList.map(p => {
@@ -1291,77 +1275,54 @@
           if (!confirm(`确定删除 ${st} 这条经期记录？`)) return;
           state.periods = state.periods.filter(x => x.start !== st);
           saveState();
-          renderPeriodModal({ keepScroll: false });
+          renderPeriodModal('right');
           renderDashboard();
         });
       });
     }
 
-    function updateVisibleChartHeader() {
+    function flipPeriodYear(direction) {
+      const years = getAvailablePeriodYears(computePeriodStats().list);
+      const idx = years.indexOf(selectedPeriodYear);
+      if (direction === 'older' && idx >= 0 && idx < years.length - 1) {
+        selectedPeriodYear = years[idx + 1];
+        renderPeriodModal('right');
+      } else if (direction === 'newer' && idx > 0) {
+        selectedPeriodYear = years[idx - 1];
+        renderPeriodModal('left');
+      }
+    }
+
+    // 曲线图边缘左右滑动翻年手势
+    (function bindPeriodChartSwipe() {
       const scrollEl = document.getElementById('periodChartScroll');
-      const rangeEl = document.getElementById('periodChartRangeText');
-      if (!scrollEl || !chartMetaPoints.length) return;
+      let startX = 0;
+      let startScrollLeft = 0;
+      let maxScrollLeft = 0;
 
-      const left = scrollEl.scrollLeft;
-      const right = left + scrollEl.clientWidth;
-      const center = left + scrollEl.clientWidth / 2;
+      scrollEl.addEventListener('touchstart', (e) => {
+        if (!e.touches.length) return;
+        startX = e.touches[0].clientX;
+        startScrollLeft = scrollEl.scrollLeft;
+        maxScrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
+      }, { passive: true });
 
-      const visible = chartMetaPoints.filter(p => p.x >= left - 8 && p.x <= right + 8);
-      if (visible.length) {
-        const first = visible[0];
-        const last = visible[visible.length - 1];
-        if (first.year === last.year) {
-          rangeEl.textContent = `${first.year}年 ${first.label} ~ ${last.label}`;
-        } else {
-          rangeEl.textContent = `${first.year}/${first.label} ~ ${last.year}/${last.label}`;
+      scrollEl.addEventListener('touchend', (e) => {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        if (Math.abs(dx) < 55) return;
+        // 手指往右滑且已在当年最左侧 -> 往前翻到上一年（更早一年）
+        if (dx > 55 && startScrollLeft <= 6) {
+          flipPeriodYear('older');
         }
-      }
-
-      if (Date.now() < programmaticScrollUntil) return;
-
-      // 找到离视口中心最近的数据点，联动顶部年份和统计卡片
-      let closest = chartMetaPoints[chartMetaPoints.length - 1];
-      let minDist = Infinity;
-      for (const p of chartMetaPoints) {
-        const dist = Math.abs(p.x - center);
-        if (dist < minDist) {
-          minDist = dist;
-          closest = p;
+        // 手指往左滑且已在当年最右侧 -> 往后翻到下一年（更新一年）
+        else if (dx < -55 && startScrollLeft >= maxScrollLeft - 6) {
+          flipPeriodYear('newer');
         }
-      }
-      if (closest && closest.year !== selectedPeriodYear) {
-        selectedPeriodYear = closest.year;
-        updatePeriodYearUI(computePeriodStats());
-      }
-    }
-
-    function scrollChartToYear(targetYear, smooth = true) {
-      const scrollEl = document.getElementById('periodChartScroll');
-      if (!scrollEl || !chartMetaPoints.length) return;
-      const pts = chartMetaPoints.filter(p => p.year === targetYear);
-      if (!pts.length) return;
-
-      const lastX = pts[pts.length - 1].x;
-      const targetLeft = Math.max(0, lastX - scrollEl.clientWidth + 52);
-      programmaticScrollUntil = Date.now() + (smooth ? 480 : 120);
-      scrollEl.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
-      setTimeout(updateVisibleChartHeader, smooth ? 320 : 40);
-    }
-
-    function renderPeriodModal({ keepScroll = false } = {}) {
-      const stats = computePeriodStats();
-      updatePeriodYearUI(stats);
-      renderAllPeriodsChart(stats);
-      if (!keepScroll) {
-        setTimeout(() => {
-          scrollChartToYear(selectedPeriodYear, false);
-          updateVisibleChartHeader();
-        }, 30);
-      }
-    }
+      }, { passive: true });
+    })();
 
     function switchPeriodTab(tabName) {
-      currentPeriodTab = tabName;
       const isChart = tabName === 'chart';
       document.getElementById('periodChartView').classList.toggle('hidden', !isChart);
       document.getElementById('periodDataView').classList.toggle('hidden', isChart);
@@ -1373,7 +1334,8 @@
         tChart.className = 'text-sm font-bold pb-1 border-b-2 transition';
         tData.style.color = ''; tData.style.borderColor = 'transparent';
         tData.className = 'text-sm font-medium pb-1 border-b-2 border-transparent text-slate-400 transition';
-        setTimeout(() => scrollChartToYear(selectedPeriodYear, false), 30);
+        const scrollEl = document.getElementById('periodChartScroll');
+        setTimeout(() => { scrollEl.scrollLeft = scrollEl.scrollWidth; }, 20);
       } else {
         tData.style.color = '#EC5E8B'; tData.style.borderColor = '#EC5E8B';
         tData.className = 'text-sm font-bold pb-1 border-b-2 transition';
@@ -1382,39 +1344,15 @@
       }
     }
 
-    document.getElementById('periodChartScroll').addEventListener('scroll', () => {
-      if (chartScrollRaf) cancelAnimationFrame(chartScrollRaf);
-      chartScrollRaf = requestAnimationFrame(updateVisibleChartHeader);
-    }, { passive: true });
-
     document.getElementById('tabPeriodChart').addEventListener('click', () => switchPeriodTab('chart'));
     document.getElementById('tabPeriodData').addEventListener('click', () => switchPeriodTab('data'));
 
     document.getElementById('periodYearSelect').addEventListener('change', (e) => {
       selectedPeriodYear = e.target.value;
-      updatePeriodYearUI(computePeriodStats());
-      if (currentPeriodTab === 'chart') scrollChartToYear(selectedPeriodYear, true);
+      renderPeriodModal('right');
     });
-    document.getElementById('newerYearBtn').addEventListener('click', () => {
-      const stats = computePeriodStats();
-      const years = getAvailablePeriodYears(stats.list);
-      const idx = years.indexOf(selectedPeriodYear);
-      if (idx > 0) {
-        selectedPeriodYear = years[idx - 1];
-        updatePeriodYearUI(stats);
-        if (currentPeriodTab === 'chart') scrollChartToYear(selectedPeriodYear, true);
-      }
-    });
-    document.getElementById('olderYearBtn').addEventListener('click', () => {
-      const stats = computePeriodStats();
-      const years = getAvailablePeriodYears(stats.list);
-      const idx = years.indexOf(selectedPeriodYear);
-      if (idx >= 0 && idx < years.length - 1) {
-        selectedPeriodYear = years[idx + 1];
-        updatePeriodYearUI(stats);
-        if (currentPeriodTab === 'chart') scrollChartToYear(selectedPeriodYear, true);
-      }
-    });
+    document.getElementById('olderYearBtn').addEventListener('click', () => flipPeriodYear('older'));
+    document.getElementById('newerYearBtn').addEventListener('click', () => flipPeriodYear('newer'));
 
     function getLogsForDate(dateStr) {
       if (!state.dailyLogs[dateStr]) state.dailyLogs[dateStr] = [];
@@ -2010,7 +1948,7 @@
       document.getElementById('newPeriodDays').value = computePeriodStats().avgDays || 8;
       selectedPeriodYear = null;
       document.getElementById('periodModal').classList.remove('hidden');
-      renderPeriodModal({ keepScroll: false });
+      renderPeriodModal('right');
       switchPeriodTab('chart');
     });
 
@@ -2030,7 +1968,7 @@
       }
       selectedPeriodYear = st.slice(0, 4);
       saveState();
-      renderPeriodModal({ keepScroll: false });
+      renderPeriodModal('right');
       renderDashboard();
     });
 
